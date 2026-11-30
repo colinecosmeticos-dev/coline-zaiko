@@ -27,6 +27,12 @@ function rotuloDia(dia) {
 
 // Guarda o dia escolhido enquanto o app está aberto (voltar do detalhe não perde o filtro)
 let diaEscolhido = null;
+// Filtro por forma de pagamento e ordem (v0.44.0: para cruzar com o relatório da maquininha)
+let formaEscolhida = '';
+let antigasPrimeiro = false;
+const chaveForma = (p) => p.formaId || p.formaNome;
+// Valor desse pagamento como aparece na maquininha (Pix/cartão passados a mais contam o valor passado)
+const naMaquininha = (p) => (p.tipo !== 'dinheiro' && p.recebido ? p.recebido : p.valor || 0);
 
 export async function render(el) {
   const rel = await eventoDoRelatorio();
@@ -41,7 +47,15 @@ export async function render(el) {
   const vendas = (await db.vendas.where('eventoId').equals(evento.id).toArray())
     .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const dias = [...new Set(vendas.map((v) => diaLocal(v.criadoEm)))];   // mais recente primeiro
-  if (!dias.includes(diaEscolhido)) diaEscolhido = dias[0] || hojeISO();
+  if (diaEscolhido !== 'todos' && !dias.includes(diaEscolhido)) diaEscolhido = dias[0] || hojeISO();
+  // Formas que aparecem nas vendas deste evento (pelo nome atual de cada uma)
+  const formas = new Map();
+  for (const v of vendas) for (const p of v.pagamentos || []) if (!formas.has(chaveForma(p))) formas.set(chaveForma(p), p.formaNome);
+  // Na ordem do cadastro de formas de pagamento
+  const ordem = new Map((await db.formasPagamento.toArray()).map((f) => [f.id, f.ordem ?? 99]));
+  const formasOrdem = [...formas].sort((a, b) => (ordem.get(a[0]) ?? 99) - (ordem.get(b[0]) ?? 99));
+  if (formaEscolhida && !formas.has(formaEscolhida)) formaEscolhida = '';
+  const gestao = !ehCaixa();
   let busca = '';
 
   el.innerHTML = `
@@ -53,7 +67,12 @@ export async function render(el) {
       <div class="filtros">
         <label class="busca"><span class="oculto">Buscar pelo número da venda</span>${icones.busca}
           <input class="entrada" id="busca" type="search" inputmode="numeric" placeholder="Número da venda (ex.: 12)" autocomplete="off"></label>
-        ${dias.length > 1 ? `<div class="chips" role="group" aria-label="Dia">${dias.map((d) => `<button type="button" class="chip" data-dia="${d}">${esc(rotuloDia(d))}</button>`).join('')}</div>` : ''}
+        ${dias.length > 1 ? `<div class="chips" role="group" aria-label="Dia">${dias.map((d) => `<button type="button" class="chip" data-dia="${d}">${esc(rotuloDia(d))}</button>`).join('')}<button type="button" class="chip" data-dia="todos">Todos os dias</button></div>` : ''}
+      </div>
+      <div class="filtros filtros-forma">
+        <label class="seletor-forma"><span>Forma de pagamento</span>
+          <select class="entrada" id="forma"><option value="">Todas</option>${formasOrdem.map(([k, nome]) => `<option value="${esc(k)}" ${k === formaEscolhida ? 'selected' : ''}>${esc(nome)}</option>`).join('')}</select></label>
+        <button type="button" class="btn texto" id="ordem" aria-pressed="${antigasPrimeiro}">${antigasPrimeiro ? 'Mais antigas primeiro' : 'Mais recentes primeiro'}</button>
       </div>
       <p class="sub contagem" id="contagem"></p>
       <ul class="lista" id="lista"></ul>`
@@ -75,7 +94,12 @@ export async function render(el) {
       ...v.pagamentos.map((p) => p.formaNome + (p.parcelas > 1 ? ` ${p.parcelas}x` : '')),
       ...(v.reembolsos || []).map((r) => `${r.nome} (devolvido)`)
     ])].join(' + ') || 'Sem diferença';
-    const valor = tipo === 'devolucao' ? `− ${dinheiro(v.credito)}` : v.total < 0 ? `− ${dinheiro(-v.total)}` : dinheiro(v.total);
+    let valor = tipo === 'devolucao' ? `− ${dinheiro(v.credito)}` : v.total < 0 ? `− ${dinheiro(-v.total)}` : dinheiro(v.total);
+    // Filtrado por forma: o valor passado nessa forma (é o que aparece na maquininha)
+    if (formaEscolhida) {
+      const nessa = (v.pagamentos || []).filter((p) => chaveForma(p) === formaEscolhida).reduce((t, p) => t + naMaquininha(p), 0);
+      if (nessa !== v.total) valor = `${dinheiro(nessa)} <span class="sub iv-de">de ${dinheiro(v.total)}</span>`;
+    }
     return `<li><a class="item-venda${cancelada ? ' cancelada' : ''}" href="#/vendas/${encodeURIComponent(v.id)}">
       <div class="iv-topo"><strong class="num">${esc(v.numero)}</strong><span class="sub num">${hora(v.criadoEm)}</span>
         ${ROTULO_TIPO[tipo] ? `<span class="etiqueta marca">${ROTULO_TIPO[tipo]}</span>` : ''}
@@ -91,9 +115,11 @@ export async function render(el) {
   function desenhar() {
     const termo = busca.replace(/\D/g, '');
     // Com busca, procura em todos os dias; sem busca, mostra o dia escolhido
-    const lista = termo
+    let lista = termo
       ? vendas.filter((v) => String(v.seq).endsWith(String(Number(termo))))
-      : vendas.filter((v) => diaLocal(v.criadoEm) === diaEscolhido);
+      : vendas.filter((v) => diaEscolhido === 'todos' || diaLocal(v.criadoEm) === diaEscolhido);
+    if (formaEscolhida) lista = lista.filter((v) => (v.pagamentos || []).some((p) => chaveForma(p) === formaEscolhida));
+    if (antigasPrimeiro) lista = [...lista].reverse();
     el.querySelectorAll('[data-dia]').forEach((b) => b.setAttribute('aria-pressed', String(!termo && b.dataset.dia === diaEscolhido)));
     const conta = (filtro, um, varios) => { const n = lista.filter(filtro).length; return n ? `${n} ${n === 1 ? um : varios}` : ''; };
     $('#contagem').textContent = [
@@ -102,11 +128,24 @@ export async function render(el) {
       conta((v) => v.tipo === 'devolucao', 'devolução', 'devoluções'),
       conta((v) => v.status === 'cancelada', 'cancelada', 'canceladas')
     ].filter(Boolean).join(' · ');
-    $('#lista').innerHTML = lista.length ? lista.map(linha).join('') : '<li class="lista-vazia sub">Nenhuma venda com esse número.</li>';
+    if (formaEscolhida) {
+      // Pagamentos nessa forma (sem as canceladas); total só na Gestão (no Caixa, os totais ficam no Painel, com PIN)
+      const pags = lista.filter((v) => v.status !== 'cancelada').flatMap((v) => (v.pagamentos || []).filter((p) => chaveForma(p) === formaEscolhida));
+      const soma = pags.reduce((t, p) => t + naMaquininha(p), 0);
+      $('#contagem').textContent = `${pags.length} ${pags.length === 1 ? 'pagamento' : 'pagamentos'} em ${formas.get(formaEscolhida)}${gestao ? ` · ${dinheiro(soma)}` : ''}${lista.some((v) => v.status === 'cancelada') ? ' (canceladas fora da conta)' : ''}`;
+    }
+    $('#lista').innerHTML = lista.length ? lista.map(linha).join('') : `<li class="lista-vazia sub">${termo ? 'Nenhuma venda com esse número.' : 'Nenhuma venda com esse filtro.'}</li>`;
     $('#lista').hidden = false;
   }
 
   $('#busca').addEventListener('input', (e) => { busca = e.target.value; desenhar(); });
+  $('#forma').addEventListener('change', (e) => { formaEscolhida = e.target.value; desenhar(); });
+  $('#ordem').addEventListener('click', (e) => {
+    antigasPrimeiro = !antigasPrimeiro;
+    e.currentTarget.setAttribute('aria-pressed', String(antigasPrimeiro));
+    e.currentTarget.textContent = antigasPrimeiro ? 'Mais antigas primeiro' : 'Mais recentes primeiro';
+    desenhar();
+  });
   el.querySelectorAll('[data-dia]').forEach((b) => b.addEventListener('click', () => {
     diaEscolhido = b.dataset.dia; busca = ''; $('#busca').value = ''; desenhar();
   }));

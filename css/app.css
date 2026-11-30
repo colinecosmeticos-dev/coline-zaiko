@@ -1439,3 +1439,10 @@ button.tile-gestao:disabled { opacity: .6; }
 .cf-item legend { padding: 0 6px; font-weight: 600; }
 .cf-credito[hidden] { display: none; }
 .dv-correcao { margin-top: 8px; padding: 8px 10px; border-radius: var(--raio-p); background: var(--superficie-2); }
+
+/* ---------- Histórico: filtro por forma de pagamento (v0.44.0) ---------- */
+.filtros-forma { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.seletor-forma { display: flex; align-items: center; gap: 10px; }
+.seletor-forma span { font-size: .875rem; font-weight: 600; color: var(--texto-2); white-space: nowrap; }
+.seletor-forma select { min-width: 200px; }
+.iv-de { font-weight: 400; font-size: .75rem; }
