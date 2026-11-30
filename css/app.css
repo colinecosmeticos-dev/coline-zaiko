@@ -1432,3 +1432,10 @@ button.tile-gestao:disabled { opacity: .6; }
 
 /* ---------- Receber a base do Drive (v0.42.0) ---------- */
 .sinc-receber { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linha); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* ---------- Corrigir forma de pagamento (v0.43.0) ---------- */
+.cf-lista { display: grid; gap: 12px; margin: 12px 0; }
+.cf-item { border: 1px solid var(--linha); border-radius: var(--raio-p); padding: 10px 14px 14px; margin: 0; display: grid; gap: 10px; }
+.cf-item legend { padding: 0 6px; font-weight: 600; }
+.cf-credito[hidden] { display: none; }
+.dv-correcao { margin-top: 8px; padding: 8px 10px; border-radius: var(--raio-p); background: var(--superficie-2); }

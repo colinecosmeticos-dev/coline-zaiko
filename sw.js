@@ -6,7 +6,7 @@
 // (e a versão em js/versao.js). É assim que os aparelhos percebem
 // que existe versão nova e baixam os arquivos de novo.
 // =========================================================
-const CACHE = 'zaiko-0.42.0';
+const CACHE = 'zaiko-0.43.0';
 
 // Todos os arquivos que o app precisa para funcionar offline.
 // Arquivo novo no projeto = acrescentar aqui.
@@ -38,6 +38,7 @@ const ARQUIVOS = [
   './js/venda/abrir-caixa.js',
   './js/venda/cobrar.js',
   './js/venda/registro.js',
+  './js/venda/corrigir-forma.js',
   './js/venda/devolucao.js',
   './js/telas/vender.js',
   './js/telas/vendas.js',

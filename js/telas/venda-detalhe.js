@@ -10,6 +10,7 @@ import { escolherItensDevolvidos } from '../venda/devolucao.js';
 import { textoPagamento } from '../venda/cobrar.js';
 import { carrinho, limparCarrinho } from '../venda/carrinho.js';
 import { ehCaixa } from '../modo.js';
+import { corrigiveis, corrigirForma, textoCorrecoes } from '../venda/corrigir-forma.js';
 
 export const NOME_TIPO = { venda: 'Venda', troca: 'Troca', devolucao: 'Devolução' };
 
@@ -158,6 +159,8 @@ export async function render(el, { id }) {
         <section class="cartao">
           <h2>${tipo === 'devolucao' ? 'Devolução do valor' : 'Pagamento'}</h2>
           <ul class="lista-pagamentos dv-pagamentos">${pagamentos}${reembolsos}${!pagamentos && !reembolsos ? '<li><span class="sub">Sem diferença a pagar ou devolver.</span></li>' : ''}</ul>
+          ${venda.correcoes && venda.correcoes.length ? `<p class="sub dv-correcao">${esc(textoCorrecoes(venda))}</p>` : ''}
+          ${!cancelada && corrigiveis(venda).length ? '<div class="acoes" style="justify-content:flex-start"><button type="button" class="btn texto" id="corrigir-forma">Corrigir forma de pagamento</button></div>' : ''}
         </section>
         ${ligados.length ? `<section class="cartao">
           <h2>Trocas e devoluções</h2>
@@ -171,6 +174,10 @@ export async function render(el, { id }) {
       <button type="button" class="btn perigo" id="cancelar" ${ligados.length ? 'disabled' : ''}>Cancelar ${tipo === 'venda' ? 'venda' : nomeTipo.toLowerCase()}</button>
     </div>
     ${ligados.length ? '<p class="sub nota-acoes">Para cancelar esta venda, cancele antes as trocas e devoluções dela.</p>' : ''}`}`;
+
+  el.querySelector('#corrigir-forma')?.addEventListener('click', async () => {
+    if (await corrigirForma(venda)) { aviso(`Forma de pagamento corrigida em ${venda.numero}.`); render(el, { id }); }
+  });
 
   el.querySelector('#cancelar')?.addEventListener('click', async () => {
     const r = await pedirCancelamento(venda);

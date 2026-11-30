@@ -58,7 +58,8 @@ export async function lerArquivoVendas(arquivo) {
 }
 
 // ---------- Juntar ----------
-const pesoVenda = (v) => (v.status === 'cancelada' ? 1 : 0);
+// Cancelada vence tudo; depois, a correção de forma de pagamento mais recente (v0.43.0)
+const pesoVenda = (v) => (v.status === 'cancelada' ? 'Z' : ((v.correcoes || []).at(-1)?.em || ''));
 const pesoCaixa = (c) => (c.fechamentos || []).length + (c.reaberturas || []).length;
 const pesoMov = (m) => (m.status === 'cancelado' ? 1 : 0);
 
