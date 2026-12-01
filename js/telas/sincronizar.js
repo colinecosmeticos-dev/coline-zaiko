@@ -15,7 +15,9 @@ import { esc, aviso, abrirJanela, icones, confirmar } from '../ui.js';
 import { driveConfigurado, prepararDrive, autorizar } from '../drive.js';
 import { ehCaixa } from '../modo.js';
 import { pendencias, sincronizarCaixa, situacaoBase, publicarBase, buscarVendasDosCaixas, precisaSincronizar, receberBaseDoDrive } from '../sincronizar.js';
-import { ultimoPacote } from '../drive.js';
+import { ultimoPacote, enviarGestao, ultimaGestao, baixarArquivo } from '../drive.js';
+import { gerarArquivoGestao, lerArquivoGestao, importarArquivoGestao } from '../gestao-arquivo.js';
+import { lerAparelho } from '../db.js';
 
 const quando = (iso) => {
   if (!iso) return '';
@@ -207,9 +209,65 @@ async function telaGestao(el) {
       </div>
       <div id="status-vendas" class="sub" hidden></div>
     </section>
+    ${driveConfigurado() ? `<section class="cartao" style="margin-top:16px">
+      <h2>Continuar a Gestão em outro aparelho</h2>
+      <p class="sub">Para quando a Gestão foi feita em outro aparelho (ex.: começou o fechamento no tablet e vai continuar no notebook). Leva tudo o que só a Gestão tem: catálogo, eventos com os custos, estoque levado, contagem final, vendas de todos os caixas (com as correções) e a situação do fechamento.</p>
+      <ol class="sub passos-gestao"><li>No aparelho em que você trabalhou: <strong>Enviar a Gestão</strong>.</li><li>No aparelho em que vai continuar: <strong>Receber a Gestão</strong>.</li></ol>
+      <div class="acoes" style="justify-content:flex-start">
+        <button type="button" class="btn" id="enviar-gestao">${icones.compartilhar} Enviar a Gestão</button>
+        <button type="button" class="btn" id="receber-gestao">${icones.baixar} Receber a Gestão</button>
+      </div>
+      <p class="sub" id="status-gestao" hidden></p>
+    </section>` : ''}
     ${secaoArquivo()}
     ${secaoInstalar()}`;
   const $ = (s) => el.querySelector(s);
+  $('#enviar-gestao')?.addEventListener('click', async (e) => {
+    const botao = e.currentTarget;
+    const pedido = autorizar();
+    botao.disabled = true;
+    const status = $('#status-gestao'); status.hidden = false; status.textContent = 'Preparando…';
+    try {
+      await pedido;
+      const { arquivo, resumo } = await gerarArquivoGestao();
+      status.textContent = 'Enviando…';
+      await enviarGestao(arquivo, await lerAparelho());
+      status.innerHTML = `Gestão enviada: ${resumo.produtos} produtos, ${resumo.eventos} eventos, ${resumo.vendas} vendas. Agora, no outro aparelho: <strong>Sincronizar → Receber a Gestão</strong>. Se este aparelho vai voltar a vender, mude para o modo Caixa em Configurações.`;
+      aviso('Gestão enviada ao Drive.');
+    } catch (erro) {
+      console.error(erro);
+      status.textContent = mensagemErro(erro, false);
+    } finally { botao.disabled = false; }
+  });
+  $('#receber-gestao')?.addEventListener('click', async (e) => {
+    const botao = e.currentTarget;
+    const pedido = autorizar();
+    botao.disabled = true;
+    const status = $('#status-gestao'); status.hidden = false; status.textContent = 'Procurando no Drive…';
+    try {
+      await pedido;
+      const info = await ultimaGestao();
+      if (!info) { status.textContent = 'Nenhuma Gestão enviada ao Drive ainda. No outro aparelho, toque em Enviar a Gestão.'; botao.disabled = false; return; }
+      const aqui = await lerAparelho();
+      const proprio = aqui && info.sigla === aqui.sigla;
+      const ok = await confirmar({
+        titulo: 'Receber a Gestão?',
+        texto: `Enviada por ${info.aparelho || 'outro aparelho'} em ${quando(info.criadoEm)}.${proprio ? ' Atenção: foi enviada por ESTE aparelho.' : ''} Catálogo, eventos (com os custos), estoque levado e contagem final passam a ser os dela; vendas e caixas se somam aos daqui, sem duplicar. O que foi mudado aqui e não está nela se perde. Nome, sigla e modo deste aparelho não mudam.`,
+        botao: 'Receber a Gestão'
+      });
+      if (!ok) { status.hidden = true; botao.disabled = false; return; }
+      status.textContent = 'Recebendo…';
+      const { dados } = await lerArquivoGestao(await baixarArquivo(info));
+      const r = await importarArquivoGestao(dados);
+      aviso(`Gestão recebida de ${info.aparelho || 'outro aparelho'}: ${r.eventos} eventos, ${r.vendas.novos} vendas novas.`);
+      telaGestao(el);
+      atualizarIndicador();
+    } catch (erro) {
+      console.error(erro);
+      status.textContent = mensagemErro(erro, false);
+      botao.disabled = false;
+    }
+  });
   $('#publicar').addEventListener('click', async (e) => {
     const botao = e.currentTarget;
     const pedido = autorizar();

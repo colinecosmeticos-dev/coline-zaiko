@@ -59,11 +59,11 @@ export async function lerArquivoVendas(arquivo) {
 
 // ---------- Juntar ----------
 // Cancelada vence tudo; depois, a correção de forma de pagamento mais recente (v0.43.0)
-const pesoVenda = (v) => (v.status === 'cancelada' ? 'Z' : ((v.correcoes || []).at(-1)?.em || ''));
-const pesoCaixa = (c) => (c.fechamentos || []).length + (c.reaberturas || []).length;
-const pesoMov = (m) => (m.status === 'cancelado' ? 1 : 0);
+export const pesoVenda = (v) => (v.status === 'cancelada' ? 'Z' : ((v.correcoes || []).at(-1)?.em || ''));
+export const pesoCaixa = (c) => (c.fechamentos || []).length + (c.reaberturas || []).length;
+export const pesoMov = (m) => (m.status === 'cancelado' ? 1 : 0);
 
-async function juntar(tabela, registros, peso) {
+export async function juntar(tabela, registros, peso) {
   let novos = 0, atualizados = 0;
   for (const r of registros) {
     const local = await tabela.get(r.id);

@@ -1446,3 +1446,6 @@ button.tile-gestao:disabled { opacity: .6; }
 .seletor-forma span { font-size: .875rem; font-weight: 600; color: var(--texto-2); white-space: nowrap; }
 .seletor-forma select { min-width: 200px; }
 .iv-de { font-weight: 400; font-size: .75rem; }
+
+/* ---------- Continuar a Gestão em outro aparelho (v0.45.0) ---------- */
+.passos-gestao { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }

@@ -186,6 +186,29 @@ export async function listarBackups() {
   return (await backupsNoDrive()).map((f) => ({ id: f.id, nome: f.name, criadoEm: f.createdTime, tamanho: Number(f.size) || 0, sigla: f.appProperties?.aparelho || '', aparelho: f.appProperties?.nomeAparelho || '' }));
 }
 
+// ---------- Passar a Gestão para outro aparelho (v0.45.0) ----------
+// Um arquivo só no Drive (o envio novo apaga o anterior).
+const gestoesNoDrive = () => consulta(`appProperties has { key='zaiko' and value='gestao' } and trashed = false`,
+  'id,name,createdTime,size,appProperties', '&orderBy=createdTime desc');
+export async function enviarGestao(arquivo, aparelho) {
+  await autorizar();
+  const pasta = await pastaDoApp();
+  const metadados = { name: arquivo.name, parents: [pasta], mimeType: 'text/plain', appProperties: { zaiko: 'gestao', aparelho: aparelho ? aparelho.sigla : '', nomeAparelho: aparelho ? aparelho.nome : '' } };
+  const corpo = new FormData();
+  corpo.append('metadata', new Blob([JSON.stringify(metadados)], { type: 'application/json' }));
+  corpo.append('file', arquivo);
+  const novo = await (await chamar(`${UPLOAD}/files?uploadType=multipart&fields=id`, { method: 'POST', body: corpo })).json();
+  const antigos = (await gestoesNoDrive()).filter((f) => f.id !== novo.id);
+  await Promise.all(antigos.map((f) => chamar(`${API}/files/${f.id}`, { method: 'DELETE' }).catch(() => null)));
+  return novo.id;
+}
+export async function ultimaGestao() {
+  await autorizar();
+  const [f] = await gestoesNoDrive();
+  if (!f) return null;
+  return { id: f.id, nome: f.name, criadoEm: f.createdTime, tamanho: Number(f.size) || 0, sigla: f.appProperties?.aparelho || '', aparelho: f.appProperties?.nomeAparelho || f.appProperties?.aparelho || '' };
+}
+
 export async function baixarPacote(info) {
   await autorizar();
   const texto = await (await chamar(`${API}/files/${info.id}?alt=media`)).text();
