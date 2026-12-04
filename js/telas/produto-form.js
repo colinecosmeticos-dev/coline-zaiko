@@ -182,6 +182,7 @@ export async function render(el, { id, consulta }) {
             <input class="entrada" id="f-atributo" list="lista-atributos" maxlength="30" autocomplete="off" placeholder="Ex.: Fragrância, Cor" value="${esc(modelo ? modelo.atributo || '' : '')}">
             <datalist id="lista-atributos"><option value="Fragrância"><option value="Cor"><option value="Tamanho"><option value="Sabor"><option value="Modelo"></datalist>
           </div>
+          <div class="trancado var-trancado"><button type="button" class="btn texto ver-custo-var">${icones.cadeado} Ver e editar o custo de cada variação</button></div>
           <div class="cab-variacoes" aria-hidden="true"><span id="titulo-valor">Variação</span><span>Código de barras</span><span>Preço próprio</span><span class="so-dono">Custo próprio</span><span></span></div>
           <div class="variacoes" id="linhas"></div>
           <button type="button" class="btn texto" id="adicionar-linha" style="margin-top:8px">${icones.mais} Adicionar variação</button>
@@ -189,6 +190,7 @@ export async function render(el, { id, consulta }) {
 
         <div id="area-linha" style="margin-top:16px" ${modoInicial === 'linha' ? '' : 'hidden'}>
           <p class="sub" style="margin-bottom:12px">Uma variação para cada linha (ex.: Shampoo: Umeboshi, Ice Melon...). Na venda, cada linha vira um grupo, com este produto sempre na mesma coluna.</p>
+          <div class="trancado var-trancado"><button type="button" class="btn texto ver-custo-var">${icones.cadeado} Ver e editar o custo de cada variação</button></div>
           <div class="cab-variacoes" aria-hidden="true"><span>Linha</span><span>Código de barras</span><span>Preço próprio</span><span class="so-dono">Custo próprio</span><span></span></div>
           <div class="variacoes" id="linhas-linha"></div>
           <div class="acoes" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap">
@@ -241,6 +243,15 @@ export async function render(el, { id, consulta }) {
       $('#f-custo').focus();
     }
   });
+  // Também dentro das variações (v0.45.1): sem subir até o custo do produto
+  el.querySelectorAll('.ver-custo-var').forEach((b) => b.addEventListener('click', async () => {
+    if (await pedirPin({ titulo: 'Ver custo e lucro', texto: 'Digite o PIN.' })) {
+      form.classList.remove('custo-bloqueado');
+      const area = b.closest('#area-variacoes, #area-linha');
+      const campo = area && area.querySelector('.v-custo');
+      if (campo) campo.focus({ preventScroll: false });
+    }
+  }));
   if ($('#ocultar-custo')) $('#ocultar-custo').addEventListener('click', () => {
     form.classList.add('custo-bloqueado');
   });
