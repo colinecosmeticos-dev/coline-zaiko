@@ -123,7 +123,7 @@ export async function render(el, { id, consulta }) {
             <div class="campo">
               <label for="f-preco">Preço de venda</label>
               <input class="entrada" id="f-preco">
-              <span class="dica">Vale para todas as variações, a não ser que alguma tenha preço próprio.</span>
+              <span class="dica">Vale para todas as variações, a não ser que alguma tenha preço próprio. Se todas tiverem, pode deixar em branco.</span>
             </div>
             <div class="campo so-dono">
               <label for="f-custo">Custo unitário</label>
@@ -582,7 +582,7 @@ export async function render(el, { id, consulta }) {
     limparErros();
 
     const nome = $('#f-nome').value.trim();
-    const preco = lerCentavos($('#f-preco'));
+    let preco = lerCentavos($('#f-preco'));
     const custo = lerCentavos($('#f-custo'));
     const escolhaCategoria = form.categoria.value;
     const nomeCategoria = escolhaCategoria === '__nova' ? $('#f-categoria-nova').value.trim() : '';
@@ -592,7 +592,6 @@ export async function render(el, { id, consulta }) {
     const atributo = $('#f-atributo').value.trim();
 
     if (!nome) marcarErro($('#f-nome'), 'Informe o nome do produto.');
-    if (!preco) marcarErro($('#f-preco'), 'Informe o preço de venda.');
     const erroEscolha = (campo, texto) => {
       const nova = form[campo].value === '__nova';
       if (nova) { marcarErro($(`#f-${campo}-nova`), texto); return; }
@@ -649,6 +648,11 @@ export async function render(el, { id, consulta }) {
         nomesVistos.add(chave);
       }
     }
+
+    // Preço do produto (v0.45.2): obrigatório, a não ser que TODAS as variações tenham preço
+    // próprio; nesse caso o produto fica com o menor deles (base de "preços do evento" e afins)
+    if (!preco && modo !== 'unica' && itens.length && itens.every((it) => it.preco)) preco = Math.min(...itens.map((it) => it.preco));
+    if (!preco) marcarErro($('#f-preco'), modo === 'unica' ? 'Informe o preço de venda.' : 'Informe o preço de venda (ou um preço próprio em cada variação).');
 
     // Códigos: não podem repetir no formulário nem em outro produto
     const codigosVistos = new Set();
